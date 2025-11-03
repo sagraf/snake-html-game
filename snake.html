@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Φιδάκι</title>
+</head>
+
+<body>
+  <h1 style="font-family: Roboto;"> --ΦΙΔΑΚΙ 🐍🐍-- </h1>
+
+  <canvas id="game_field"
+    title="Game Area"
+    width="800px"
+    height="600px"
+    style="border: 1px solid black">
+  </canvas>
+
+  
+</body>
+
+<script>
+  (function() {
+
+	//RequestAnimationFrame for the Browsers
+    (function() {
+    var requestAnimationFrame = window.requestAnimationFrame || window.mozRequestAnimationFrame ||
+                                window.webkitRequestAnimationFrame || window.msRequestAnimationFrame;
+    window.requestAnimationFrame = requestAnimationFrame;
+    })();
+
+
+    var canvas = document.getElementById("game_field");
+    var context = canvas.getContext("2d");
+    var width = canvas.width;
+    var height = canvas.height;
+
+    var CELLS_COUNT = 20;
+    var CELL_SIZE = Math.round(width / CELLS_COUNT);
+
+    var snake = [];
+    var mouse = null;
+    var dir = null;
+    var score = 0;
+    var speedCoeff = 1;
+
+    var FIELD_COLOR = "#f0f0f0";
+    var GRID_COLOR = "#d9d9d9";
+    var SNAKE_COLOR = "#206020";
+
+    addEventListener("keydown", function(e) {
+      if (e.keyCode === 37 && dir !== "right") {
+        dir = "left";
+        console.log("Αριστερό βελάκι");
+      } else if (e.keyCode === 38 && dir !== "down") {
+        dir = "up";
+        console.log("Πάνω βελάκι");
+      } else if (e.keyCode === 39 && dir !== "left") {
+        dir = "right";
+        console.log("Δεξί βελάκι");
+      } else if (e.keyCode === 40 && dir !== "up") {
+        dir = "down";
+        console.log("Κάτω βελάκι");
+      }
+    });
+
+    var draw = function() {
+      draw_field();
+      draw_snake();
+      draw_mouse();
+      draw_info_box(); 
+    };
+
+    var draw_field = function() {
+      context.fillStyle = FIELD_COLOR;
+      context.fillRect(0, 0, width, height);
+      context.strokeStyle = GRID_COLOR;
+      for (var i = CELL_SIZE; i < height; i += CELL_SIZE) {
+        context.moveTo(0, i);
+        context.lineTo(width, i);
+        context.stroke();
+      }
+      for (var i = CELL_SIZE; i < width; i += CELL_SIZE) {
+        context.moveTo(i, 0);
+        context.lineTo(i, height);
+        context.stroke();
+      }
+    };
+
+    var draw_mouse = function() {
+    //  Mouse Body 
+    context.beginPath();
+    context.fillStyle = "#B0B0B0"; 
+    context.arc(mouse.x + CELL_SIZE / 2, mouse.y + CELL_SIZE / 2, CELL_SIZE / 2.5, 0, 2 * Math.PI);
+    context.fill();
+    context.closePath();
+
+    // Ears
+    context.beginPath();
+    context.fillStyle = "#8B4513";
+    context.arc(mouse.x + CELL_SIZE * 0.35, mouse.y + CELL_SIZE * 0.3, CELL_SIZE * 0.10, 0, 2 * Math.PI);
+    context.arc(mouse.x + CELL_SIZE * 0.65, mouse.y + CELL_SIZE * 0.3, CELL_SIZE * 0.10, 0, 2 * Math.PI);
+    context.fill();
+    context.closePath();
+
+    // Eyes
+    context.beginPath();
+    context.fillStyle = "#000000";
+    context.arc(mouse.x + CELL_SIZE * 0.42, mouse.y + CELL_SIZE * 0.45, CELL_SIZE * 0.05, 0, 2 * Math.PI);
+    context.arc(mouse.x + CELL_SIZE * 0.58, mouse.y + CELL_SIZE * 0.45, CELL_SIZE * 0.05, 0, 2 * Math.PI);
+    context.fill();
+    context.closePath();
+
+    // Tail 
+    context.beginPath();
+    context.strokeStyle = "#8B4513"; 
+    context.lineWidth = 2;
+    context.moveTo(mouse.x + CELL_SIZE / 2, mouse.y + CELL_SIZE + 2);
+    context.lineTo(mouse.x + CELL_SIZE / 2 + 10, mouse.y + CELL_SIZE + 15);
+    context.stroke();
+    context.closePath();
+};
+
+    var draw_snake = function() {
+      context.fillStyle = SNAKE_COLOR;
+      context.strokeStyle = "#000000";
+      for (var i = 0; i < snake.length; i++) {
+        context.fillRect(snake[i].x, snake[i].y, CELL_SIZE, CELL_SIZE);
+        context.strokeRect(snake[i].x, snake[i].y, CELL_SIZE,
+          CELL_SIZE);
+      }
+   };
+
+  var draw_info_box = function() {
+  var boxX = 10;
+  var boxY = canvas.height - 100;
+  var boxWidth = canvas.width - 20;
+  var boxHeight = 90;
+
+  // Box background
+  context.fillStyle = "rgba(0, 0, 0, 0.5)";
+  context.fillRect(boxX, boxY, boxWidth, boxHeight);
+
+  // Box border
+  context.strokeStyle = "#ffffff";
+  context.lineWidth = 2;
+  context.strokeRect(boxX, boxY, boxWidth, boxHeight);
+
+  // Text style
+  context.fillStyle = "#ffffff";
+  context.font = "14px Roboto";
+  context.textBaseline = "top";
+
+  // Game instructions
+  context.fillText("🎮 Οδηγίες:", boxX + 15, boxY + 10);
+  context.fillText("➡️ Χρησιμοποιήστε τα βελάκια για να μετακινηθείτε", boxX + 15, boxY + 30);
+  context.fillText("🐭 Φάε όσα ποντικάκια μπορείς.", boxX + 15, boxY + 50);
+  context.fillText("💀 Αποφύγετε να χτυπήσετε τους τοίχους ή τον εαυτό σας!", boxX + 15, boxY + 65);
+};
+
+
+    var init = function() {
+      snake = [];
+      for (var i = 0; i < 1; ++i) {
+        snake.push({
+          x: i * CELL_SIZE,
+          y: 0
+        });
+        snake.reverse();
+      }
+      dir = "right";
+      score = 0;
+      speedCoeff = 1;
+      spawn_mouse();
+    };
+
+    var isContact = function(fieldObj) {
+      var contact = false;
+      for (var i = 0; i < snake.length && !contact; i++) {
+        contact = snake[i].x === fieldObj.x && snake[i].y === fieldObj.y;
+      }
+      return contact;
+    };
+
+    var isValid = function(pos) {
+      return 0 <= pos.x && pos.x < width && 0 <= pos.y && pos.y < height;
+    }
+
+    var spawn_mouse = function() {
+      do {
+        mouse = {
+          x: Math.floor(
+            Math.round(Math.random() * width) / CELL_SIZE) * CELL_SIZE,
+          y: Math.floor(
+            Math.round(Math.random() * height) / CELL_SIZE) * CELL_SIZE
+        }
+      } while (isContact(mouse) || !isValid(mouse))
+    };
+
+    var step = function() {
+      var newPos = {};
+      if (dir === "up") {
+        newPos = {
+          x: snake[0].x,
+          y: snake[0].y - CELL_SIZE
+        };
+      } else if (dir === "right") {
+        newPos = {
+          x: snake[0].x + CELL_SIZE,
+          y: snake[0].y
+        };
+      } else if (dir === "down") {
+        newPos = {
+          x: snake[0].x,
+          y: snake[0].y + CELL_SIZE
+        };
+      } else if (dir === "left") {
+        newPos = {
+          x: snake[0].x - CELL_SIZE,
+          y: snake[0].y
+        };
+      }
+      if (!isValid(newPos) || isContact(newPos)) {
+        alert("!!!Game over💀!!!\n Your score: " + score);
+        init();
+      } else if (newPos.x === mouse.x && newPos.y === mouse.y) {
+        score++;
+        if (score % 2 === 0) {  
+          speedCoeff += 0.25;
+        }
+        spawn_mouse();
+        snake.unshift({
+          x: newPos.x,
+          y: newPos.y
+        });
+      } else {
+        snake.pop();
+        snake.unshift({
+          x: newPos.x,
+          y: newPos.y
+        });
+      }
+      draw();
+      setTimeout(step, 1000 / speedCoeff);
+    };
+
+    init();
+    step();
+  }).call();
+
+</script>
+</html>
